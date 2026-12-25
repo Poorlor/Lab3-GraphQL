@@ -1,0 +1,42 @@
+@model MoviePage
+@{
+    ViewData["Title"] = "Отчёт по фильму";
+}
+<h1>Отчёт по фильму</h1>
+<form method="get" class="controls">
+    <label>Фильм
+        <select name="movieId">
+            @foreach (var movie in Model.Movies)
+            {
+                <option value="@movie.MovieId" selected="@(movie == Model.Selected)">@movie.Title</option>
+            }
+        </select>
+    </label>
+    <button>Показать</button>
+    <div class="totals">
+        <div><small>Продано</small><b>@Model.List.Sum(x => x.Sold)</b></div>
+        <div><small>Не продано</small><b>@Model.List.Sum(x => x.Unsold)</b></div>
+        <div><small>Выручка за все сеансы</small><b>@Model.List.Sum(x => x.Revenue).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("ru-RU")) ₽</b></div>
+    </div>
+</form>
+<div class="panel scroll">
+<table>
+<thead><tr><th>Сеанс</th><th>Дата и время</th><th>Зал</th><th class="num">Цена</th><th class="num">Продано</th><th class="num">Не продано</th><th class="num">Выручка</th></tr></thead>
+<tbody>
+@foreach (var item in Model.List)
+{
+    var day = item.StartsAt.ToString("yyyy-MM-dd");
+    <tr>
+        <td><a asp-action="Index" asp-route-from="@day" asp-route-to="@day" asp-route-screeningId="@item.ScreeningId">№@item.ScreeningId</a></td>
+        <td>@item.StartsAt.ToString("dd.MM.yyyy HH:mm")</td><td>@item.Hall.Name</td>
+        <td class="num">@item.Price.ToString("0.00") ₽</td><td class="num">@item.Sold</td><td class="num">@item.Unsold</td>
+        <td class="num">@item.Revenue.ToString("0.00") ₽</td>
+    </tr>
+}
+@if (Model.List.Count == 0)
+{
+    <tr><td colspan="7">Сеансов нет.</td></tr>
+}
+</tbody>
+</table>
+</div>
