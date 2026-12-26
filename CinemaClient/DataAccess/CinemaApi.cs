@@ -10,6 +10,8 @@ namespace CinemaClient.DataAccess;
 
 public sealed class CinemaApi(HttpClient client)
 {
+    const string Endpoint = "/api/graphql";
+
     public Task<Schedule> GetSchedule(string from, string to) =>
         Send("""
             query Schedule($from: String!, $to: String!) {
@@ -62,7 +64,7 @@ public sealed class CinemaApi(HttpClient client)
     async Task<T> Send<T>(string query, JsonObject variables, JsonTypeInfo<T> type)
     {
         var payload = new JsonObject { ["query"] = query, ["variables"] = variables };
-        using var request = new HttpRequestMessage(HttpMethod.Post, "graphql")
+        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
         {
             Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
         };
@@ -74,7 +76,7 @@ public sealed class CinemaApi(HttpClient client)
         string status = $"HTTP {(int)response.StatusCode}";
 
         if (string.IsNullOrWhiteSpace(body))
-            throw new InvalidOperationException($"GraphQL вернул пустой ответ ({status}).");
+            throw new InvalidOperationException($"GraphQL по адресу {Endpoint} вернул пустой ответ ({status}).");
 
         try
         {
