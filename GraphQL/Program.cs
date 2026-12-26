@@ -11,7 +11,7 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllers();
 builder.Services.AddGraphQLServer()
     .AddQueryType<Query>()
     .AddMutationType<Mutation>()
@@ -37,11 +37,14 @@ using (var scope = app.Services.CreateScope())
     DataSeeder.SeedData(db);
 }
 
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
 app.UseRouting();
 app.UseWebSockets();
-app.MapControllerRoute("default", "{controller=Cinema}/{action=Index}");
+app.MapControllerRoute("cinema", "Cinema/{action=Index}", new { controller = "Cinema" });
 app.MapGraphQL("/graphql").WithOptions(new GraphQLServerOptions
 {
     Tool = { ServeMode = GraphQLToolServeMode.Embedded }
 });
+app.MapFallbackToController("Index", "Cinema");
 app.Run();

@@ -1,0 +1,141 @@
+@page "/"
+@page "/Cinema/Index"
+@inject CinemaApi Api
+
+<PageTitle>Репертуар · Кинотеатр</PageTitle>
+<h1>Расписание сеансов</h1>
+
+<form @onsubmit="LoadSchedule" @onsubmit:preventDefault>
+    <label>С <input type="date" @bind="from" required /></label>
+    <label>По <input type="date" @bind="to" required /></label>
+    <button type="submit" disabled="@busy">Показать</button>
+    @if (schedule != null)
+    {
+        <div class="totals">
+            <span><small>Сеансы</small><b>@schedule.Repertoire.Length</b></span>
+            <span><small>Выручка за период</small><b>@Money(schedule.PeriodRevenue)</b></span>
+            <span><small>Потери за период</small><b>@Money(schedule.Losses)</b></span>
+        </div>
+    }
+</form>
+
+@if (error != null)
+{
+    <p class="error" role="alert">@error</p>
+}
+@if (busy)
+{
+    <p role="status">Загрузка данных…</p>
+}
+@if (schedule != null)
+{
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr><th>Дата и время</th><th>Фильм</th><th>Зал</th><th class="num">Цена</th><th class="num">Свободно</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in schedule.Repertoire)
+                {
+                    <tr class="@(session?.Screening.ScreeningId == item.ScreeningId ? "current" : null)">
+                        <td>@FormatStart(item.Start)</td>
+                        <td><button class="link" disabled="@busy" @onclick="() => SelectSession(item.ScreeningId)">@item.Movie.Title</button></td>
+                        <td>@item.Hall.Name</td>
+                        <td class="num">@Money(item.Price)</td>
+                        <td class="num">@item.Unsold / @item.Hall.Capacity</td>
+                    </tr>
+                }
+                @if (schedule.Repertoire.Length == 0)
+                {
+                    <tr><td colspan="5">В выбранный период сеансов нет.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<section>
+    <h2>Что идёт в это время</h2>
+    <form @onsubmit="FindMovies" @onsubmit:preventDefault>
+        <input type="date" aria-label="Дата показа" @bind="showDate" required />
+        <input type="time" aria-label="Время показа" @bind="showTime" required />
+        <button type="submit" disabled="@busy">Найти фильмы</button>
+    </form>
+    @if (playing != null)
+    {
+        <p>@(playing.MoviesAtTime.Length == 0 ? "В это время показов нет." : string.Join(", ", playing.MoviesAtTime.Select(m => m.Title)))</p>
+    }
+</section>
+
+@if (session is { } details)
+{
+    var screening = details.Screening;
+    var free = details.FreeSeats.ToLookup(s => s.Row, s => s.Number);
+    var occupied = details.OccupiedSeats.ToLookup(s => s.Row, s => s.Number);
+    <section>
+        <h2>@screening.Movie.Title · Сеанс №@screening.ScreeningId</h2>
+        <p>@screening.Hall.Name · @FormatStart(screening.Start)</p>
+        <p>Продано @screening.Sold на @Money(details.SoldCost). Свободно @screening.Unsold на @Money(details.UnsoldCost).</p>
+        <div class="scroll">
+            <table>
+                <thead><tr><th>Ряд</th><th>Свободные места</th><th>Занятые места</th></tr></thead>
+                <tbody>
+                    @for (int row = 1; row <= screening.Hall.Rows; row++)
+                    {
+                        <tr><td>@row</td><td>@string.Join(", ", free[row])</td><td>@string.Join(", ", occupied[row])</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] public string? To { get; set; }
+    [SupplyParameterFromQuery] public int? ScreeningId { get; set; }
+
+    DateTime from, to, showDate;
+    TimeOnly showTime = new(10, 0);
+    Schedule? schedule;
+    SessionDetails? session;
+    Playing? playing;
+    string? error;
+    bool busy;
+
+    protected override Task OnParametersSetAsync()
+    {
+        from = DateTime.TryParseExact(From, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first)
+            ? first : DateTime.Today;
+        to = DateTime.TryParseExact(To, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var last)
+            ? last : from;
+        showDate = from;
+        return LoadSchedule();
+    }
+
+    Task LoadSchedule() => Run(async () =>
+    {
+        var result = await Api.GetSchedule(Day(from), Day(to));
+        var selected = result.Repertoire.FirstOrDefault(x => x.ScreeningId == (session?.Screening.ScreeningId ?? ScreeningId))
+            ?? result.Repertoire.FirstOrDefault();
+        session = selected == null ? null : await Api.GetSession(selected.ScreeningId);
+        schedule = result;
+        showDate = from;
+        playing = null;
+    });
+
+    Task SelectSession(int id) => Run(async () => session = await Api.GetSession(id));
+    Task FindMovies() => Run(async () => playing = await Api.GetPlaying(Day(showDate), showTime.ToString("HH:mm", CultureInfo.InvariantCulture)));
+
+    async Task Run(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try { await action(); }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    static string Day(DateTime value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

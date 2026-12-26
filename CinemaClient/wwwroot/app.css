@@ -1,0 +1,21 @@
+body { font: 15px/1.5 "Segoe UI", sans-serif; max-width: 1080px; margin: 20px auto; padding: 0 16px; color: #243340; }
+nav, form, .totals { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+nav { border-bottom: 1px solid #ccd3da; padding-bottom: 12px; }
+nav .active { font-weight: 600; }
+a, .link { color: #18598e; }
+h1 { font-size: 24px; }
+h2 { font-size: 19px; }
+form, section { margin: 16px 0; }
+input, select, button { font: inherit; padding: 5px 9px; border: 1px solid #aebac5; border-radius: 3px; }
+button { background: #205888; color: white; cursor: pointer; }
+button:disabled { opacity: .65; cursor: default; }
+.link { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline; }
+small { margin-right: 6px; }
+table { border-collapse: collapse; width: 100%; text-align: left; }
+th, td { padding: 8px; border-bottom: 1px solid #dae1e7; }
+th { background: #edf1f5; }
+.current { background: #e2f2eb; }
+.num { text-align: right; white-space: nowrap; }
+.scroll { overflow: auto; }
+.error { color: #9c2020; }
+#blazor-error-ui { display: none; position: fixed; inset: auto 0 0; padding: 10px 20px; background: #fff3cc; z-index: 1; }

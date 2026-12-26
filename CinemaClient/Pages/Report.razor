@@ -1,0 +1,94 @@
+@page "/report"
+@inject CinemaApi Api
+
+<PageTitle>Отчёт по фильму · Кинотеатр</PageTitle>
+<h1>Отчёт по фильму</h1>
+
+<form @onsubmit="LoadReport" @onsubmit:preventDefault>
+    <label>
+        Фильм
+        <select @bind="movieId" disabled="@busy">
+            @foreach (var movie in movies)
+            {
+                <option value="@movie.MovieId">@movie.Title</option>
+            }
+        </select>
+    </label>
+    <button type="submit" disabled="@(busy || movies.Length == 0)">Показать</button>
+    @if (report != null)
+    {
+        <div class="totals">
+            <span><small>Продано</small><b>@report.MovieScreenings.Sum(x => x.Sold)</b></span>
+            <span><small>Не продано</small><b>@report.MovieScreenings.Sum(x => x.Unsold)</b></span>
+            <span><small>Выручка за все сеансы</small><b>@Money(report.MovieRevenue)</b></span>
+        </div>
+    }
+</form>
+
+@if (error != null)
+{
+    <p class="error" role="alert">@error</p>
+}
+@if (busy)
+{
+    <p role="status">Загрузка данных…</p>
+}
+else if (movies.Length == 0 && error == null)
+{
+    <p>В репертуаре нет фильмов.</p>
+}
+@if (report != null)
+{
+    <div class="scroll">
+        <table>
+            <thead>
+                <tr><th>Сеанс</th><th>Дата и время</th><th>Зал</th><th class="num">Цена</th><th class="num">Продано</th><th class="num">Не продано</th><th class="num">Выручка</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in report.MovieScreenings)
+                {
+                    var day = item.Start[..10];
+                    <tr>
+                        <td><a href="@($"/?from={day}&to={day}&screeningId={item.ScreeningId}")">№@item.ScreeningId</a></td>
+                        <td>@FormatStart(item.Start)</td><td>@item.Hall.Name</td>
+                        <td class="num">@Money(item.Price)</td><td class="num">@item.Sold</td><td class="num">@item.Unsold</td>
+                        <td class="num">@Money(item.Revenue)</td>
+                    </tr>
+                }
+                @if (report.MovieScreenings.Length == 0)
+                {
+                    <tr><td colspan="7">Сеансов нет.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery] public int? MovieId { get; set; }
+
+    Movie[] movies = [];
+    MovieReport? report;
+    int movieId;
+    bool busy;
+    string? error;
+
+    protected override Task OnParametersSetAsync() => Run(async () =>
+    {
+        movies = (await Api.GetMovies()).Movies;
+        movieId = movies.FirstOrDefault(m => m.MovieId == MovieId)?.MovieId ?? movies.FirstOrDefault()?.MovieId ?? 0;
+        report = movieId == 0 ? null : await Api.GetReport(movieId);
+    });
+
+    Task LoadReport() => Run(async () => report = await Api.GetReport(movieId));
+
+    async Task Run(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try { await action(); }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+}
