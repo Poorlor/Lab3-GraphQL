@@ -6,6 +6,10 @@
         "Path": "GraphQL\\GraphQL.csproj",
         "Action": "Start",
         "DebugTarget": "http"
+      },
+      {
+        "Path": "CinemaClient\\CinemaClient.csproj",
+        "Action": "None"
       }
     ]
   }

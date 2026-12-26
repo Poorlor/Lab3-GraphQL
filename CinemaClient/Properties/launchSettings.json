@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Запустить через GraphQL": {
+      "commandName": "Executable",
+      "executablePath": "dotnet",
+      "workingDirectory": "$(ProjectDir)",
+      "commandLineArgs": "run --project ../GraphQL/GraphQL.csproj --launch-profile http",
+      "launchBrowser": true,
+      "launchUrl": "http://localhost:5070/"
+    }
+  }
+}
