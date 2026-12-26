@@ -71,29 +71,47 @@ public sealed class CinemaApi(HttpClient client)
         using var response = await client.SendAsync(request);
         string body = await response.Content.ReadAsStringAsync();
         string status = $"HTTP {(int)response.StatusCode}";
+        string address = new Uri(client.BaseAddress!, Endpoint).GetLeftPart(UriPartial.Path);
+        string? mediaType = response.Content.Headers.ContentType?.MediaType;
+
+        if (mediaType == "text/html" || body.TrimStart().StartsWith('<'))
+            throw new InvalidOperationException($"По адресу {address} открылась веб-страница вместо GraphQL ({status}). Запустите проект GraphQL в GraphQL.slnx.");
 
         if (string.IsNullOrWhiteSpace(body))
-            throw new InvalidOperationException($"GraphQL по адресу {Endpoint} вернул пустой ответ ({status}).");
+            throw new InvalidOperationException($"GraphQL по адресу {address} вернул пустой ответ ({status}).");
 
+        JsonDocument json;
         try
         {
-            using var json = JsonDocument.Parse(body);
-            var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-                throw new JsonException();
-            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array &&
-                errors.GetArrayLength() > 0 && errors[0].TryGetProperty("message", out var message))
-                throw new InvalidOperationException(message.GetString());
-            if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException($"Запрос к GraphQL завершился ошибкой ({status}).");
-            if (root.TryGetProperty("data", out var data) && data.Deserialize(type) is { } result)
-                return result;
-
-            throw new InvalidOperationException($"GraphQL не вернул данные ({status}).");
+            json = JsonDocument.Parse(body);
         }
         catch (JsonException)
         {
-            throw new InvalidOperationException($"Ответ GraphQL не удалось прочитать как JSON ({status}).");
+            throw new InvalidOperationException($"По адресу {address} получен ответ в формате {mediaType ?? "без Content-Type"} ({status}). Ожидался JSON.");
+        }
+
+        using (json)
+        {
+            var root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException($"GraphQL по адресу {address} вернул JSON без объекта ответа ({status}).");
+            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array &&
+                errors.GetArrayLength() > 0 && errors[0].ValueKind == JsonValueKind.Object &&
+                errors[0].TryGetProperty("message", out var message))
+                throw new InvalidOperationException(message.GetString());
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Запрос к {address} завершился ошибкой ({status}).");
+            if (!root.TryGetProperty("data", out var data) || data.ValueKind == JsonValueKind.Null)
+                throw new InvalidOperationException($"GraphQL по адресу {address} не вернул данные ({status}).");
+
+            try
+            {
+                return data.Deserialize(type) ?? throw new JsonException();
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException($"Структура данных GraphQL отличается от ожидаемой. Поле: {ex.Path ?? "$"}.", ex);
+            }
         }
     }
 }

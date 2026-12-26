@@ -1,0 +1,12 @@
+[
+  {
+    "Name": "Кинотеатр (GraphQL)",
+    "Projects": [
+      {
+        "Path": "GraphQL\\GraphQL.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      }
+    ]
+  }
+]
