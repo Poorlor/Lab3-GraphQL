@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.AspNetCore.Components.WebAssembly.Http;
 
 namespace CinemaClient.DataAccess;
 
@@ -60,15 +61,41 @@ public sealed class CinemaApi(HttpClient client)
 
     async Task<T> Send<T>(string query, JsonObject variables, JsonTypeInfo<T> type)
     {
-        var request = new JsonObject { ["query"] = query, ["variables"] = variables };
-        using var content = new StringContent(request.ToJsonString(), Encoding.UTF8, "application/json");
-        using var response = await client.PostAsync("graphql", content);
-        using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
-        var root = json.RootElement;
-        if (root.TryGetProperty("errors", out var errors) && errors.GetArrayLength() > 0)
-            throw new InvalidOperationException(errors[0].GetProperty("message").GetString());
-        response.EnsureSuccessStatusCode();
-        return root.GetProperty("data").Deserialize(type) ?? throw new InvalidOperationException("Сервер не вернул данные.");
+        var payload = new JsonObject { ["query"] = query, ["variables"] = variables };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "graphql")
+        {
+            Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
+        };
+        request.Headers.Accept.ParseAdd("application/graphql-response+json, application/json");
+        request.SetBrowserResponseStreamingEnabled(false);
+
+        using var response = await client.SendAsync(request);
+        string body = await response.Content.ReadAsStringAsync();
+        string status = $"HTTP {(int)response.StatusCode}";
+
+        if (string.IsNullOrWhiteSpace(body))
+            throw new InvalidOperationException($"GraphQL вернул пустой ответ ({status}).");
+
+        try
+        {
+            using var json = JsonDocument.Parse(body);
+            var root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new JsonException();
+            if (root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array &&
+                errors.GetArrayLength() > 0 && errors[0].TryGetProperty("message", out var message))
+                throw new InvalidOperationException(message.GetString());
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Запрос к GraphQL завершился ошибкой ({status}).");
+            if (root.TryGetProperty("data", out var data) && data.Deserialize(type) is { } result)
+                return result;
+
+            throw new InvalidOperationException($"GraphQL не вернул данные ({status}).");
+        }
+        catch (JsonException)
+        {
+            throw new InvalidOperationException($"Ответ GraphQL не удалось прочитать как JSON ({status}).");
+        }
     }
 }
 
