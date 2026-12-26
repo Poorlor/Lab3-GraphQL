@@ -1,4 +1,3 @@
 <Solution>
   <Project Path="GraphQL/GraphQL.csproj" />
-  <Project Path="CinemaClient/CinemaClient.csproj" />
 </Solution>
