@@ -42,7 +42,10 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseWebSockets();
 app.MapControllerRoute("cinema", "Cinema/{action=Index}", new { controller = "Cinema" });
-app.MapGraphQLHttp("/api/graphql");
+app.MapGraphQLHttp("/api/graphql").WithOptions(new GraphQLHttpOptions
+{
+    EnableGetRequests = true
+});
 app.MapGraphQL("/graphql").WithOptions(new GraphQLServerOptions
 {
     Tool = { ServeMode = GraphQLToolServeMode.Embedded }

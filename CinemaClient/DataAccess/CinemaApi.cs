@@ -1,5 +1,4 @@
 using System.Net.Http;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -63,12 +62,10 @@ public sealed class CinemaApi(HttpClient client)
 
     async Task<T> Send<T>(string query, JsonObject variables, JsonTypeInfo<T> type)
     {
-        var payload = new JsonObject { ["query"] = query, ["variables"] = variables };
-        using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
-        {
-            Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
-        };
+        var url = $"{Endpoint}?query={Uri.EscapeDataString(query)}&variables={Uri.EscapeDataString(variables.ToJsonString())}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.ParseAdd("application/graphql-response+json, application/json");
+        request.Headers.CacheControl = new() { NoCache = true };
         request.SetBrowserResponseStreamingEnabled(false);
 
         using var response = await client.SendAsync(request);
