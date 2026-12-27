@@ -3,14 +3,30 @@ using GraphQL.DataAccess.DAO;
 using GraphQL.DataAccess.Data;
 using GraphQL.DataAccess.Entity;
 using HotChocolate.AspNetCore;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 if (string.IsNullOrEmpty(builder.Configuration["urls"]))
     builder.WebHost.UseUrls("http://localhost:5070");
 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+{
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        var sqlite = new SqliteConnectionStringBuilder
+        {
+            DataSource = System.IO.Path.Combine(builder.Environment.ContentRootPath, "cinema.db"),
+            ForeignKeys = true
+        };
+        options.UseSqlite(sqlite.ToString());
+    }
+    else
+    {
+        options.UseNpgsql(connectionString);
+    }
+});
 builder.Services.AddControllers();
 builder.Services.AddGraphQLServer()
     .AddQueryType<Query>()
@@ -37,8 +53,7 @@ using (var scope = app.Services.CreateScope())
     DataSeeder.SeedData(db);
 }
 
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+app.MapStaticAssets();
 app.UseRouting();
 app.UseWebSockets();
 app.MapControllers();

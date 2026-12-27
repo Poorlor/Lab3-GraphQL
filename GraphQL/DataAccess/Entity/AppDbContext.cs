@@ -21,7 +21,8 @@ namespace GraphQL.DataAccess.Entity
                 .HasForeignKey(t => t.ScreeningId);
             modelBuilder.Entity<Ticket>().HasIndex(t => new { t.ScreeningId, t.Row, t.Number }).IsUnique();
 
-            modelBuilder.Entity<Screening>().Property(s => s.StartsAt).HasColumnType("timestamp without time zone");
+            if (Database.IsNpgsql())
+                modelBuilder.Entity<Screening>().Property(s => s.StartsAt).HasColumnType("timestamp without time zone");
         }
     }
 }
